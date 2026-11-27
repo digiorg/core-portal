@@ -1,0 +1,25 @@
+diff --git a/dist/actions/claim-templating.cjs.js b/dist/actions/claim-templating.cjs.js
+index af26c3de5b011270b5f5913f78af6f5ecbc3a02e..e476d69d5d9ec6d17493d379ed03ac9e3959b2db 100644
+--- a/dist/actions/claim-templating.cjs.js
++++ b/dist/actions/claim-templating.cjs.js
+@@ -56,6 +56,10 @@ function createCrossplaneClaimAction({ config }) {
+     },
+     async handler(ctx) {
+       const input = ctx.input;
++      const isAppClaim = input.apiVersion === "platform.digiorg.io/v1alpha1" && input.kind === "AppClaim";
++      if (isAppClaim && (typeof input.parameters?.appName !== "string" || input.parameters.appName.trim().length === 0)) {
++        throw new Error("AppClaim appName must be a non-empty string");
++      }
+       ctx.logger.info(
+         `Running example template with parameters: ${JSON.stringify(input.parameters)}`
+       );
+@@ -91,6 +95,9 @@ function createCrossplaneClaimAction({ config }) {
+         };
+         removeEmpty(filteredParameters);
+       }
++      if (isAppClaim && filteredParameters.appName !== input.parameters.appName) {
++        throw new Error("AppClaim manifest spec.appName must match the supplied appName");
++      }
+       const sourceInfo = {
+         pushToGit: input.parameters.pushToGit,
+         gitBranch: input.parameters.targetBranch || config.getOptionalString("kubernetesIngestor.crossplane.xrds.publishPhase.git.targetBranch"),

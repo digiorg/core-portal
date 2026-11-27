@@ -142,6 +142,9 @@ async function renderClaimManifest(
     await action.handler({
       input: {
         parameters: {
+          appName: 'myapp',
+          team: 'platform-team',
+          size: 'S',
           xrName: 'myapp',
           xrNamespace: 'app-claims',
           owner: 'group:default/platform-team',
