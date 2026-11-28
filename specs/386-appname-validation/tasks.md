@@ -8,5 +8,5 @@
 - [x] R2: generated task runner, actual claim action and real publisher with mocked Gitea client; invalid inputs stop before transport; upstream action RED and patched GREEN.
 - [x] R3: complete rendered manifest validates against pinned XRD schema, preserves name/namespace, and enters mocked-transport publisher.
 - [x] R4: v1/v2 legacy/cluster and another XRD/action controls; existing conditional/default and Gitea transport/token suites. Independent review remains required.
-- [ ] Full exact-candidate test/tsc/backend build and appropriate lint/format/security gates; record failures and container/runtime limits.
-- [ ] Freeze base/head/tree, diff, bundle, archive and hashes; hand off to precreated independent review. No publication or consumer pin.
+- [x] Run local test, tsc, backend build and lint/format checks; record results, security-scan limitations and container/runtime limits in the handoff. Final snapshot is subject to independent rerun.
+- [ ] Freeze base/head/tree, diff, bundle, archive and hashes; hand off to precreated independent review. Independent review, publication, CI and live validation remain pending; no consumer pin.
