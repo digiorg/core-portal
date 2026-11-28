@@ -14698,7 +14698,7 @@ __metadata:
 
 "@terasky/backstage-plugin-kubernetes-ingestor@patch:@terasky/backstage-plugin-kubernetes-ingestor@npm%3A3.15.0#~/.yarn/patches/@terasky-backstage-plugin-kubernetes-ingestor-npm-3.15.0-f1d878075e.patch":
   version: 3.15.0
-  resolution: "@terasky/backstage-plugin-kubernetes-ingestor@patch:@terasky/backstage-plugin-kubernetes-ingestor@npm%3A3.15.0#~/.yarn/patches/@terasky-backstage-plugin-kubernetes-ingestor-npm-3.15.0-f1d878075e.patch::version=3.15.0&hash=9b85c6"
+  resolution: "@terasky/backstage-plugin-kubernetes-ingestor@patch:@terasky/backstage-plugin-kubernetes-ingestor@npm%3A3.15.0#~/.yarn/patches/@terasky-backstage-plugin-kubernetes-ingestor-npm-3.15.0-f1d878075e.patch::version=3.15.0&hash=e06066"
   dependencies:
     "@backstage/backend-defaults": "npm:^0.17.0"
     "@backstage/backend-plugin-api": "npm:^1.9.0"
@@ -14720,11 +14720,11 @@ __metadata:
     js-yaml: "npm:^4.1.0"
     node-fetch: "npm:^2.7.0"
     pluralize: "npm:^8.0.0"
-  checksum: 10c0/a5c8cd155e7d488bc467a601df10cd201cd22c2237cc9495568cbd8b8f58ed5f1d7db65daea501a7edb295c7f60baadb34260e1911be5225eeb75a24b63225be
+  checksum: 10c0/4343ff8645f1962b1e852947527e16c276399d65a80483deaf2101b11e2b4c010fc0fb5462f7935fdfd6556f2f352c91250e5a5902118781e3227ee69f3a1b2a
   languageName: node
   linkType: hard
 
-"@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm:^2.7.0":
+"@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm:2.7.0":
   version: 2.7.0
   resolution: "@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm:2.7.0"
   dependencies:
@@ -14733,6 +14733,18 @@ __metadata:
     fs-extra: "npm:^10.0.0"
     js-yaml: "npm:^4.1.0"
   checksum: 10c0/79c5e3411a3df99caab3320b5b5512fae72a6a9b0400dc7b54aa86aeaca716c9f7a2e301d159c07ed0ba34caf144de765f1557250fb387320602df172b8d90d8
+  languageName: node
+  linkType: hard
+
+"@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@patch:@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm%3A2.7.0#~/.yarn/patches/@terasky-backstage-plugin-scaffolder-backend-module-terasky-utils-npm-2.7.0-f52fdfb16d.patch":
+  version: 2.7.0
+  resolution: "@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@patch:@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm%3A2.7.0#~/.yarn/patches/@terasky-backstage-plugin-scaffolder-backend-module-terasky-utils-npm-2.7.0-f52fdfb16d.patch::version=2.7.0&hash=341b22"
+  dependencies:
+    "@backstage/backend-plugin-api": "npm:^1.9.0"
+    "@backstage/plugin-scaffolder-node": "npm:^0.13.2"
+    fs-extra: "npm:^10.0.0"
+    js-yaml: "npm:^4.1.0"
+  checksum: 10c0/850b456958f0edbe71f666d4150f96f83d752895705d7126c04ee4b29d7743adf20df5b8c96b96d77e142a698bd7520b60089df4cc7aaa512342ee3cbcd256cc
   languageName: node
   linkType: hard
 
@@ -16995,6 +17007,7 @@ __metadata:
   resolution: "app@workspace:packages/app"
   dependencies:
     "@backstage/cli": "npm:^0.36.0"
+    "@backstage/core-app-api": "npm:^1.19.6"
     "@backstage/core-components": "npm:^0.18.8"
     "@backstage/core-plugin-api": "npm:^1.12.4"
     "@backstage/frontend-defaults": "npm:^0.5.0"
@@ -17618,6 +17631,7 @@ __metadata:
   dependencies:
     "@backstage/backend-defaults": "npm:^0.16.0"
     "@backstage/backend-plugin-api": "npm:^1.8.0"
+    "@backstage/catalog-model": "npm:^1.7.7"
     "@backstage/cli": "npm:^0.36.0"
     "@backstage/config": "npm:^1.3.6"
     "@backstage/errors": "npm:^1.2.7"
@@ -17653,7 +17667,7 @@ __metadata:
     "@rjsf/utils": "npm:5.24.13"
     "@rjsf/validator-ajv8": "npm:5.24.13"
     "@terasky/backstage-plugin-kubernetes-ingestor": "patch:@terasky/backstage-plugin-kubernetes-ingestor@npm%3A3.15.0#~/.yarn/patches/@terasky-backstage-plugin-kubernetes-ingestor-npm-3.15.0-f1d878075e.patch"
-    "@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils": "npm:^2.7.0"
+    "@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils": "patch:@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm%3A2.7.0#~/.yarn/patches/@terasky-backstage-plugin-scaffolder-backend-module-terasky-utils-npm-2.7.0-f52fdfb16d.patch"
     "@types/react": "npm:^18"
     app: "link:../app"
     better-sqlite3: "npm:^12.0.0"

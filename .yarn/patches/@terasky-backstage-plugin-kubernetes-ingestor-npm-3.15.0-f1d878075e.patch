@@ -1,5 +1,5 @@
 diff --git a/config.d.ts b/config.d.ts
-index d82f847c95a331a5da5a789ee5c8a4106f007031..19bdfa76102a8658f00bdc88aa2c4fc80a79a374 100644
+index d82f847c95a331a5da5a789ee5c8a4106f007031..1e55fe2677acc760c2c07f788df8c156163adc6f 100644
 --- a/config.d.ts
 +++ b/config.d.ts
 @@ -293,6 +293,11 @@ export interface Config {
@@ -28,7 +28,7 @@ index d82f847c95a331a5da5a789ee5c8a4106f007031..19bdfa76102a8658f00bdc88aa2c4fc8
          };
          /**
 diff --git a/dist/providers/EntityProvider.cjs.js b/dist/providers/EntityProvider.cjs.js
-index 31953fd9f6952f0f4585a761f591727b22acdfb4..64102601880642f2b3f5b49decabfb69c1ae7d19 100644
+index 31953fd9f6952f0f4585a761f591727b22acdfb4..fcf462fcffb7a9194237c3b94a5ac7229714905f 100644
 --- a/dist/providers/EntityProvider.cjs.js
 +++ b/dist/providers/EntityProvider.cjs.js
 @@ -584,6 +584,7 @@ class XRDTemplateEntityProvider {
@@ -53,9 +53,7 @@ index 31953fd9f6952f0f4585a761f591727b22acdfb4..64102601880642f2b3f5b49decabfb69
      }
      mainParameterGroup.properties.owner = {
        title: "Owner",
-@@ -659,20 +667,37 @@ class XRDTemplateEntityProvider {
-           } else {
-             delete processedProperties[key].required;
+@@ -660,6 +668,22 @@ class XRDTemplateEntityProvider {
            }
            if (subProps.enabled && subProps.enabled.type === "boolean") {
              const siblingKeys = Object.keys(processedProperties[key].properties).filter((k) => k !== "enabled");
@@ -78,22 +76,29 @@ index 31953fd9f6952f0f4585a761f591727b22acdfb4..64102601880642f2b3f5b49decabfb69
              processedProperties[key].dependencies = {
                ...processedProperties[key].dependencies,
                enabled: {
-                 if: {
-                   properties: {
-                     enabled: { const: true }
+@@ -669,8 +693,9 @@ class XRDTemplateEntityProvider {
                    }
                  },
                  then: {
 -                  properties: siblingKeys.reduce((acc, k) => ({ ...acc, [k]: processedProperties[key].properties[k] }), {})
-+                  properties: conditionalProperties
 -                }
++                  properties: conditionalProperties
 +                },
 +                ...(Object.keys(disabledDefaults).length > 0 ? { else: { properties: disabledDefaults } } : {})
                }
              };
              siblingKeys.forEach((k) => delete processedProperties[key].properties[k]);
-           }
-@@ -1204,6 +1229,9 @@ class XRDTemplateEntityProvider {
+@@ -809,6 +834,9 @@ class XRDTemplateEntityProvider {
+       dependencies: specDependencies,
+       type: "object"
+     };
++    if ((!isV2 || isLegacyCluster) && xrd.spec?.group === "platform.digiorg.io" && xrd.spec?.claimNames?.kind === "AppClaim" && version.name === "v1alpha1" && version.schema?.openAPIV3Schema?.properties?.spec?.required?.includes("appName") && Object.hasOwn(processedSpec, "appName")) {
++      additionalParameters.required = ["appName"];
++    }
+     let crossplaneParameters = null;
+     if (isV2 && (isCluster || isNamespaced) && !isLegacyCluster) {
+       crossplaneParameters = {
+@@ -1204,6 +1232,9 @@ class XRDTemplateEntityProvider {
        case "bitbucketcloud":
          action = "publish:bitbucketCloud:pull-request";
          break;
@@ -103,7 +108,7 @@ index 31953fd9f6952f0f4585a761f591727b22acdfb4..64102601880642f2b3f5b49decabfb69
        case "github":
        default:
          action = "publish:github:pull-request";
-@@ -1238,7 +1266,7 @@ class XRDTemplateEntityProvider {
+@@ -1238,7 +1269,7 @@ class XRDTemplateEntityProvider {
      title: Create {KIND} Resource \${{ parameters.xrName }}
      description: Create {KIND} Resource \${{ parameters.xrName }}
      targetBranchName: ${this.config.getOptionalString("kubernetesIngestor.crossplane.xrds.publishPhase.git.targetBranch")}
@@ -112,7 +117,7 @@ index 31953fd9f6952f0f4585a761f591727b22acdfb4..64102601880642f2b3f5b49decabfb69
          defaultStepsYaml += repoHardcodedStepsYaml;
        }
      }
-@@ -1943,6 +1971,9 @@ class XRDTemplateEntityProvider {
+@@ -1943,6 +1974,9 @@ class XRDTemplateEntityProvider {
        case "bitbucketcloud":
          action = "publish:bitbucketCloud:pull-request";
          break;

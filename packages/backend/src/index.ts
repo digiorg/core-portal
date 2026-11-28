@@ -32,6 +32,7 @@ backend.add(import('@backstage/plugin-auth-backend'));
 // Custom OIDC provider that creates user identity from OIDC claims
 // (doesn't require pre-existing User entities in catalog)
 import { customOidcAuthModule } from './authModule';
+
 backend.add(customOidcAuthModule);
 
 // catalog plugin
@@ -68,7 +69,9 @@ backend.add(import('@backstage/plugin-kubernetes-backend'));
 
 // TeraSky Crossplane integration
 backend.add(import('@terasky/backstage-plugin-kubernetes-ingestor'));
-backend.add(import('@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils'));
+backend.add(
+  import('@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils'),
+);
 
 // notifications and signals plugins
 backend.add(import('@backstage/plugin-notifications-backend'));
