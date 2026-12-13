@@ -44,6 +44,7 @@ async function generateAppClaimTemplates(
   fullSchema = false,
   mode: 'both' | 'v1' | 'v2legacy' | 'v2cluster' = 'both',
   otherXrd = false,
+  candidateSchema = false,
 ) {
   const xrd = parse(fs.readFileSync(XRD_FIXTURE_PATH, 'utf8'));
   if (otherXrd) {
@@ -64,6 +65,15 @@ async function generateAppClaimTemplates(
       ),
     );
     xrd.spec.versions[0].schema = actual.spec.versions[0].schema;
+  }
+  if (candidateSchema) {
+    const candidate = parse(
+      fs.readFileSync(
+        path.join(__dirname, '__fixtures__/appclaim-xrd-389.yaml'),
+        'utf8',
+      ),
+    );
+    xrd.spec.versions[0].schema = candidate.spec.versions[0].schema;
   }
   const v2Xrd = {
     ...xrd,
@@ -138,8 +148,13 @@ async function generateAppClaimTemplates(
   };
 }
 
-async function generatedTaskHarness(appName: unknown) {
-  const { config, templates, xrd } = await generateAppClaimTemplates(true);
+async function generatedTaskHarness(appName: unknown, services?: unknown) {
+  const { config, templates, xrd } = await generateAppClaimTemplates(
+    true,
+    'both',
+    false,
+    services !== undefined,
+  );
   const client = giteaClient as jest.Mocked<typeof giteaClient>;
   jest.resetAllMocks();
   client.createBranch.mockResolvedValue(undefined);
@@ -204,6 +219,7 @@ async function generatedTaskHarness(appName: unknown) {
   });
   const parameters = {
     ...(appName === undefined ? {} : { appName }),
+    ...(services === undefined ? {} : { services }),
     team: 'platform-team',
     size: 'S',
     xrName: 'myapp',
@@ -489,6 +505,33 @@ describe('AppClaim XRD reconciliation through kubernetes-ingestor 3.15.0', () =>
       expect(client.createPullRequest).not.toHaveBeenCalled();
     },
   );
+
+  it.each([undefined, null, '', 'bad image'])(
+    'blocks invalid external image %p before publisher transport',
+    async image => {
+      const { run, client } = await generatedTaskHarness('myapp', [
+        { name: 'api', port: 80, image },
+      ]);
+      await expect(run()).rejects.toThrow(/image/i);
+      expect(client.createBranch).not.toHaveBeenCalled();
+      expect(client.changeFiles).not.toHaveBeenCalled();
+      expect(client.createPullRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it('publishes the build-without-image manifest through the generated task', async () => {
+    const { run, client } = await generatedTaskHarness('myapp', [
+      { name: 'api', port: 80, build: { enabled: true } },
+    ]);
+    await run();
+    expect(client.createPullRequest).toHaveBeenCalledTimes(1);
+    const files = client.changeFiles.mock.calls[0][3].files;
+    const manifest = parse(
+      Buffer.from(files[0].content!, 'base64').toString('utf8'),
+    );
+    expect(manifest.spec.services[0]).not.toHaveProperty('image');
+    expect(manifest.spec.services[0].build.enabled).toBe(true);
+  });
 
   it('publishes the schema-complete generated manifest through the real task and publisher', async () => {
     const { run, client, schema } = await generatedTaskHarness('myapp');

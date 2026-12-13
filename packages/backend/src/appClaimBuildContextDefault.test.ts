@@ -46,11 +46,12 @@ type ClaimAction = {
 
 async function generatedAppClaimTemplate(
   mutateXrd?: (xrd: Record<string, any>) => void,
+  xrdPath: string = XRD_FIXTURE_PATH,
 ): Promise<TemplateEntity> {
-  const xrd = parse(fs.readFileSync(XRD_FIXTURE_PATH, 'utf8')) as Record<
-    string,
-    any
-  >;
+  const xrd = parse(fs.readFileSync(xrdPath, 'utf8')) as Record<string, any>;
+  if (!xrd.status) {
+    xrd.status = parse(fs.readFileSync(XRD_FIXTURE_PATH, 'utf8')).status;
+  }
   mutateXrd?.(xrd);
   const v2Xrd = {
     ...xrd,
@@ -174,6 +175,66 @@ async function renderClaimManifest(
 }
 
 describe('AppClaim build context API-default contract', () => {
+  it('accepts a build without image in the actual generated form from the candidate XRD', async () => {
+    const template = await generatedAppClaimTemplate(
+      undefined,
+      path.join(__dirname, '__fixtures__/appclaim-xrd-389.yaml'),
+    );
+    const resourceSpec = template.spec.parameters.find(
+      parameter => parameter.title === 'Resource Spec',
+    )!;
+    const formData = getDefaultFormState(validator, resourceSpec, {
+      appName: 'myapp',
+      team: 'platform-team',
+      size: 'S',
+      services: [{ name: 'api', port: 8080, build: { enabled: true } }],
+    }) as Record<string, unknown>;
+    const errors = validator.validateFormData(formData, resourceSpec).errors;
+    expect(errors).toEqual([]);
+    const manifest = await renderClaimManifest(template, formData);
+    expect(manifest.spec.services[0]).not.toHaveProperty('image');
+  });
+  it('rejects invalid external images and accepts a mixed manifest through the actual action', async () => {
+    const template = await generatedAppClaimTemplate(
+      undefined,
+      path.join(__dirname, '__fixtures__/appclaim-xrd-389.yaml'),
+    );
+    const resourceSpec = template.spec.parameters.find(
+      parameter => parameter.title === 'Resource Spec',
+    )!;
+    const invalidForm = getDefaultFormState(validator, resourceSpec, {
+      appName: 'myapp',
+      team: 'platform-team',
+      size: 'S',
+      services: [{ name: 'external', port: 80 }],
+    }) as Record<string, unknown>;
+    expect(
+      validator.validateFormData(invalidForm, resourceSpec).errors.length,
+    ).toBeGreaterThan(0);
+    for (const image of [undefined, null, '', ' ', 'a\tb', 'a\nb']) {
+      await expect(
+        renderClaimManifest(template, {
+          services: [{ name: 'external', port: 80, image }],
+        }),
+      ).rejects.toThrow(/image/i);
+    }
+    const manifest = await renderClaimManifest(template, {
+      services: [
+        { name: 'build', port: 80, build: { enabled: true } },
+        { name: 'external', port: 80, image: 'registry.example/app:v1' },
+      ],
+    });
+    expect(manifest.spec.services[0]).not.toHaveProperty('image');
+    expect(manifest.spec.services[1].image).toBe('registry.example/app:v1');
+  });
+  it('rejects an external service without an image before producing a manifest', async () => {
+    const template = await generatedAppClaimTemplate();
+    await expect(
+      renderClaimManifest(template, {
+        services: [{ name: 'api', port: 8080 }],
+      }),
+    ).rejects.toThrow(/image/i);
+  });
   it('materializes the disabled-build default in the final manifest', async () => {
     const template = await generatedAppClaimTemplate();
     const resourceSpec = template.spec.parameters.find(
