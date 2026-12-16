@@ -1,0 +1,161 @@
+{
+  "status": "S3-local-partial-not-production-P5",
+  "catalogRevision": "14bed077beb3da068454775869f5e5009b5fc21c",
+  "catalogSha256": "7902c7a2cf5658248676fe07867df9238adb81e7929adfdcb22c310b303c8b41",
+  "xrdSha256": "3223222da27ce70864117f59253d7bdaa7d0dd3be20f049725b0bf742df19f29",
+  "scopeRows": [
+    {
+      "scope": "claims",
+      "source": "XRD spec.claimNames + prepare.ts fixed app-claims/name",
+      "identifiers": ["claim:app-claims/<app>", "appName:<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "applications",
+      "source": "XRD spec.names Application/applications; P5 conflicting claimRef/spec.appName",
+      "identifiers": ["name:<app>", "appName:<app>", "claim:app-claims/<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "namespaces",
+      "source": "Catalog 126-135",
+      "identifiers": ["name:<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "namespace-resources",
+      "source": "Catalog 139-179,230-234,525-959,978-1076,1102-1149,1272-1430,2223-2228",
+      "identifiers": ["name:<any> in exact application namespace"],
+      "condition": "always",
+      "covers": [
+        "ServiceAccount/Role/RoleBinding/NetworkPolicy",
+        "all services: Deployment/<service>, Service/<service>-svc, Ingress/<service>-ingress",
+        "database.enabled: CNPG Cluster/<app>-db and child secrets/storage",
+        "messaging.enabled: <app>-nats-config, <app>-messaging-<index>, <app>-messaging-<index>-consumer",
+        "Harbor pull/CI credential sync and source-scaffold hash-named ConfigMaps/Jobs",
+        "Grafana dashboard ConfigMap"
+      ],
+      "subsumption": "Complete all-kind exact namespace inventory plus controlled exclusion; not namespace-name absence alone"
+    },
+    {
+      "scope": "git-files",
+      "source": "prepare.ts fixed claims path on main; P3/P5",
+      "identifiers": [
+        "path:claims/digiorg-core-dev/app-claims/AppClaim/<app>.yaml"
+      ],
+      "condition": "always"
+    },
+    {
+      "scope": "git-branches",
+      "source": "prepare.ts appclaim/create/<app>; P5",
+      "identifiers": ["branch:appclaim/create/<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "git-prs",
+      "source": "prepare.ts branch/path; P5 no adoption even closed or owned",
+      "identifiers": [
+        "head:appclaim/create/<app>",
+        "path:claims/digiorg-core-dev/app-claims/AppClaim/<app>.yaml"
+      ],
+      "condition": "always"
+    },
+    {
+      "scope": "git-repositories",
+      "source": "Catalog 1152-1200,1540-1580,1943-1993",
+      "identifiers": ["repository:DigiOrg/<app>"],
+      "condition": "always",
+      "covers": [
+        "managed private repository",
+        ".gitea/workflows/ci.yaml and Actions secrets"
+      ],
+      "subsumption": "Complete repositories AND separate all-repository CI inventory with exclusion; inaccessible private repository is unknown"
+    },
+    {
+      "scope": "harbor-projects",
+      "source": "Catalog 1593-1627",
+      "identifiers": ["project:<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "producer-resources",
+      "source": "Catalog resourceName/k8sObject 87-103 and all HTTP Requests 409-459,616,1161,1542,1595,1689,1945",
+      "identifiers": ["appName:<app>", "name:<app>-*"],
+      "condition": "always",
+      "covers": [
+        "all orphan Kubernetes Object/HTTP Request wrappers across scopes",
+        "conditional database, every service, every messaging index",
+        "hash-derived scaffold/sync objects; crossplane-system/<app>-sonarqube-v1"
+      ],
+      "subsumption": "Conservative app-name prefix inventory, not exact hash rendering; colliding app-prefix names deny too"
+    },
+    {
+      "scope": "routes",
+      "source": "Catalog 1033-1053",
+      "identifiers": ["route:digiorg.local/apps/<app>/*"],
+      "condition": "always",
+      "covers": ["all service route paths including regex aliases/overlaps"],
+      "adapterRequirement": "Canonicalize every overlapping route to app-prefix keys; raw regex text alone is insufficient"
+    },
+    {
+      "scope": "registry",
+      "source": "Catalog 511,616-636,1457,1689-1711",
+      "identifiers": ["project:<app>", "repository:<app>/*", "robot:<app>/*"],
+      "condition": "always",
+      "covers": [
+        "every build-enabled service image/tag/digest under digiorg.local/<app>",
+        "project pull/CI robots even orphaned"
+      ],
+      "subsumption": "Complete project-prefix repository/robot inventory plus exclusion; external images are reads, not adopted managed destinations"
+    },
+    {
+      "scope": "ci",
+      "source": "Catalog 1457-1577,1825-1993",
+      "identifiers": ["repository:DigiOrg/<app>", "identifier:DigiOrg/<app>/*"],
+      "condition": "always",
+      "covers": [
+        "build-<service> jobs for every build-enabled service",
+        "workflow and Actions secret identifiers, no-buildable-services workflow"
+      ]
+    },
+    {
+      "scope": "sonarqube",
+      "source": "Catalog 2062-2128",
+      "identifiers": [
+        "project:digiorg:gitea:DigiOrg:<app>",
+        "job:<app>-sonarqube-*"
+      ],
+      "condition": "always"
+    },
+    {
+      "scope": "dashboards",
+      "source": "Catalog 2139,2223-2254",
+      "identifiers": ["uid:app-dev-<app>"],
+      "condition": "always"
+    },
+    {
+      "scope": "messaging",
+      "source": "Catalog 1082-1149",
+      "identifiers": [
+        "stream:<app>-messaging-*",
+        "consumer:<app>-messaging-*",
+        "subject:<each requested subject, wildcard intersection>"
+      ],
+      "condition": "messaging.enabled && subjects.length > 0",
+      "covers": [
+        "all NATS account streams/consumers even in another namespace",
+        "subject wildcard overlap, not sanitized subject names"
+      ]
+    }
+  ],
+  "unverified": [
+    "actual adapter schemas/API versions and alias projection",
+    "route-regex overlap normalization",
+    "complete live kind discovery and NATS account identity",
+    "private visibility and current revision proof",
+    "governed external-writer exclusion",
+    "new producer revisions or additional global resources remain UNKNOWN",
+    "S1 NB-A/NB5, r3 nonblocking lifecycle limits",
+    "S4 storage/fencing, CI, activation, merge and residual-risk acceptance"
+  ]
+}

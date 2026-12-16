@@ -1,4 +1,7 @@
-import { createBackendModule } from '@backstage/backend-plugin-api';
+import {
+  createBackendModule,
+  coreServices,
+} from '@backstage/backend-plugin-api';
 import {
   authProvidersExtensionPoint,
   createOAuthProviderFactory,
@@ -18,8 +21,11 @@ export const customOidcAuthModule = createBackendModule({
   moduleId: 'custom-oidc-provider',
   register(reg) {
     reg.registerInit({
-      deps: { providers: authProvidersExtensionPoint },
-      async init({ providers }) {
+      deps: {
+        providers: authProvidersExtensionPoint,
+        config: coreServices.rootConfig,
+      },
+      async init({ providers, config }) {
         providers.registerProvider({
           providerId: 'oidc',
           factory: createOAuthProviderFactory({
@@ -41,10 +47,44 @@ export const customOidcAuthModule = createBackendModule({
                 namespace: DEFAULT_NAMESPACE,
               });
 
+              // The locked OIDC authenticator validates ID tokens in both callback
+              // and refresh. Without one, ordinary sign-in remains unchanged.
+              let origin:
+                | { issuer: string; subject: string; expiresAt: number }
+                | undefined;
+              if (
+                config.getOptionalBoolean('appclaimPublisher.enabled') &&
+                result.fullProfile.tokenset.id_token
+              ) {
+                try {
+                  const id = result.fullProfile.tokenset.claims();
+                  if (
+                    typeof id.iss === 'string' &&
+                    id.iss &&
+                    typeof id.sub === 'string' &&
+                    id.sub &&
+                    id.sub === userinfo.sub &&
+                    typeof id.exp === 'number' &&
+                    Number.isFinite(id.exp) &&
+                    id.exp * 1000 > Date.now()
+                  ) {
+                    origin = {
+                      issuer: id.iss,
+                      subject: id.sub,
+                      expiresAt: id.exp,
+                    };
+                  }
+                } catch {
+                  // Missing or malformed origin is not a global login failure.
+                }
+              }
               return ctx.issueToken({
                 claims: {
                   sub: userRef,
                   ent: [userRef],
+                  ...(origin
+                    ? { 'https://digiorg.io/appclaim/publisher-origin': origin }
+                    : {}),
                 },
               });
             },

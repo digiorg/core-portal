@@ -1,8 +1,17 @@
 diff --git a/dist/actions/claim-templating.cjs.js b/dist/actions/claim-templating.cjs.js
-index af26c3de5b011270b5f5913f78af6f5ecbc3a02e..e476d69d5d9ec6d17493d379ed03ac9e3959b2db 100644
+index af26c3de5b011270b5f5913f78af6f5ecbc3a02e..61b596611214774916226afef7637a4589f41f9b 100644
 --- a/dist/actions/claim-templating.cjs.js
 +++ b/dist/actions/claim-templating.cjs.js
-@@ -56,6 +56,18 @@ function createCrossplaneClaimAction({ config }) {
+@@ -32,7 +32,7 @@ function generateSourceFileUrl(gitRepo, gitBranch, filePath, scmType) {
+       return `https://${host}/${owner}/${repo}/blob/${gitBranch}/${filePath}`;
+   }
+ }
+-function createCrossplaneClaimAction({ config }) {
++function createCrossplaneClaimAction({ config, sourceFileUrl: serverSourceFileUrl, allowFooAppName = false }) {
+   return pluginScaffolderNode.createTemplateAction({
+     id: "terasky:claim-template",
+     description: "Templates a claim manifest based on input parameters",
+@@ -56,11 +56,23 @@ function createCrossplaneClaimAction({ config }) {
      },
      async handler(ctx) {
        const input = ctx.input;
@@ -21,7 +30,13 @@ index af26c3de5b011270b5f5913f78af6f5ecbc3a02e..e476d69d5d9ec6d17493d379ed03ac9e
        ctx.logger.info(
          `Running example template with parameters: ${JSON.stringify(input.parameters)}`
        );
-@@ -91,6 +95,9 @@ function createCrossplaneClaimAction({ config }) {
+       const annotationPrefix = config.getOptionalString("kubernetesIngestor.annotationPrefix") || "terasky.backstage.io";
+-      if (input.parameters[input.nameParam] === "foo") {
++      if (input.parameters[input.nameParam] === "foo" && !(allowFooAppName && isAppClaim && input.nameParam === "appName")) {
+         throw new Error(`myParameter cannot be 'foo'`);
+       }
+       const filteredParameters = { ...input.parameters };
+@@ -91,6 +103,9 @@ function createCrossplaneClaimAction({ config }) {
          };
          removeEmpty(filteredParameters);
        }
@@ -31,3 +46,52 @@ index af26c3de5b011270b5f5913f78af6f5ecbc3a02e..e476d69d5d9ec6d17493d379ed03ac9e
        const sourceInfo = {
          pushToGit: input.parameters.pushToGit,
          gitBranch: input.parameters.targetBranch || config.getOptionalString("kubernetesIngestor.crossplane.xrds.publishPhase.git.targetBranch"),
+@@ -126,7 +141,7 @@ function createCrossplaneClaimAction({ config }) {
+         let sourceFileUrl = "";
+         if (input.parameters.pushToGit && sourceInfo.gitRepo) {
+           const scmType = config.getOptionalString("kubernetesIngestor.crossplane.xrds.publishPhase.target") || "github";
+-          sourceFileUrl = generateSourceFileUrl(sourceInfo.gitRepo, sourceInfo.gitBranch, filePath, scmType);
++          sourceFileUrl = serverSourceFileUrl ?? generateSourceFileUrl(sourceInfo.gitRepo, sourceInfo.gitBranch, filePath, scmType);
+         }
+         const manifest = {
+           apiVersion: input.apiVersion,
+diff --git a/dist/index.cjs.js b/dist/index.cjs.js
+index 5f1c7633cb75c0170fde8e6a3a21c88cd98f5634..151c4ed1e3e95175584536b82f278df8a56e2ee9 100644
+--- a/dist/index.cjs.js
++++ b/dist/index.cjs.js
+@@ -6,5 +6,6 @@ var module$1 = require('./module.cjs.js');
+ 
+ 
+ 
++exports.createCrossplaneClaimAction = require('./actions/claim-templating.cjs.js').createCrossplaneClaimAction;
+ exports.default = module$1.scaffolderModule;
+ //# sourceMappingURL=index.cjs.js.map
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index 25d23ecac11887aa51d5c1c2aaf88ffd9c34a144..b9e1c32425525d2e7967bf04e242e0ed35cd8720 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -5,4 +5,24 @@ import * as _backstage_backend_plugin_api from '@backstage/backend-plugin-api';
+  */
+ declare const scaffolderModule: _backstage_backend_plugin_api.BackendFeature;
+ 
++import type { Config } from '@backstage/config';
++import type { TemplateAction } from '@backstage/plugin-scaffolder-node';
++
++/** Server-only canonical source URL override; omitted preserves legacy rendering. */
++export declare function createCrossplaneClaimAction(options: {
++  config: Config;
++  sourceFileUrl?: string;
++  allowFooAppName?: boolean;
++}): TemplateAction<{
++  parameters: Record<string, any>;
++  nameParam: string;
++  namespaceParam: string;
++  ownerParam: string;
++  excludeParams: string[];
++  apiVersion: string;
++  kind: string;
++  clusters: string[];
++  removeEmptyParams: boolean;
++}, { manifest: string; manifestEncoded: string; filePaths: string[] }, 'v2'>;
++
+ export { scaffolderModule as default };

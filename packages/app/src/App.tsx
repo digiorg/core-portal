@@ -4,7 +4,15 @@ import crossplaneResourcesPlugin from '@terasky/backstage-plugin-crossplane-reso
 import { navModule } from './modules/nav';
 import { authModule } from './modules/auth';
 import { keycloakAuthApiModule } from './apis';
+import { journeyModule } from './modules/appclaimJourney';
 
 export default createApp({
-  features: [catalogPlugin, crossplaneResourcesPlugin, navModule, authModule, keycloakAuthApiModule],
+  features: [
+    catalogPlugin,
+    crossplaneResourcesPlugin,
+    navModule,
+    authModule,
+    keycloakAuthApiModule,
+    journeyModule,
+  ],
 });
