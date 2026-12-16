@@ -1,9 +1,64 @@
-# AppClaim publisher — local S0/S1/S2/S3/S4, activation withheld
+# AppClaim publisher — S6 source adapters, activation withheld
 
 The backend registers this module, but `appclaimPublisher.enabled` defaults to
-false. **No production writer, credential, UI/Create wiring or live activation is
-installed.** Enabled alone still fails closed. S2 connects actual preparation to
-`appclaim:publish`; it does not implement a production Gitea writer.
+false. S6 supplies a fixed-target Gitea writer and versioned ownership schema in
+the existing Scaffolder plugin database. **No live credential, authoritative
+collision reader, migration execution or activation is installed.** Enabled alone
+still fails closed. Earlier local-stage descriptions below are historical;
+the following S6 section supersedes their missing-adapter/storage statements.
+
+## S6 native dependency wiring and transport (component verified only)
+
+The shipping module consumes public `coreServices.database` and a backend-only
+`publisherCollisionReaderExtensionPoint` (`setReader`, zero or one provider).
+No provider is shipped. A provider must prove the unchanged ALL-scope contract:
+complete private visibility, synchronous authoritative current revision and
+controlled external-writer exclusion. Catalog, ordinary paginated inventories
+and an empty list are not that proof. The next integration decision is the
+source/permission/exclusion mechanism that can actually satisfy this existing
+reader contract; grants or a global service are not authorized by this increment.
+
+Only when enabled, a reader exists, and exactly one `integrations.gitea` entry
+matches host `digiorg.local`, exact base URL `https://digiorg.local/gitea` and a
+nonempty server token, may the module acquire the plugin DB client. A migration
+skip setting, DB/schema failure or missing prerequisite leaves the action
+unavailable without disrupting legacy Scaffolder. Disabled/missing-reader/missing-
+credential paths do not acquire a DB, migrate, or contact the target. No new
+frontend configuration is introduced. Existing publisher config stays private.
+
+`initializeOwnershipStore` uses Knex's versioned migration source and separate
+`appclaim_publisher_migrations` ledger inside the existing plugin database.
+`001_ownership` creates only the publisher table; repeated initialization retains
+rows. There is no production `createLocalSchema`, down/drop/delete, TTL or takeover
+path. SQLite fixtures cover fresh/repeated initialization, file reopen, an
+incompatible schema and stale-owner CAS denial. They do NOT establish PostgreSQL,
+multiprocess, real schema privileges or deployed lifecycle/retention guarantees.
+
+The Gitea transport issues only fixed-path REST-v1 GET and create-only POST
+requests. Prepare captures repository/base and immutable intent without writes.
+Each response including body-read is bounded to 10 seconds/64 KiB, redirects are
+denied, errors redacted, and mutations are never retried/adopted/upserted. Branch
+response/readback, content parent/path/file-type/canonical bytes, and PR repository
+IDs/names/head/base/link/state/readback/one-added-file diff are checked before
+receipts. Diff pagination must report exactly one result and no further page.
+Completed verification reads target state again; closed/merged or mismatched
+resources are conservative failures, not automatic recovery. Existing SQL
+possible-dispatch and per-phase authority/collision fences remain unchanged.
+There is no cross-system transaction: a mismatched/lost reply can leave an
+external write whose state is uncertain and requires manual reconciliation.
+
+`gitea*.test.ts` use a loopback REST-v1 contract server, not a Gitea installation.
+The additive S6 integration cases use the actual backend module, native template,
+registered HTTP task API, existing SQL queue/runner and strict trusted TEST
+inventory to invoke the real source writer and migrated store. Test-only action
+observation/transport redirection is not a shipping bypass. These prove component
+composition, not live API compatibility, private visibility or governance.
+
+Rollback before activation is reverting the bounded source changes. Any future
+real migration/activation, data handling, PostgreSQL/multiprocess validation,
+IdP/private API/exclusion/admission/Claim-to-XR/release, CI, merge and residual-risk
+acceptance remain separate gates owned by Chris. This source is not published by
+Scott; independent exact-candidate review precedes Simon updating draft PR #16.
 
 ## Identity and operator decision
 

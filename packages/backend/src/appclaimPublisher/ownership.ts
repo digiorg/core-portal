@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PreparedChange } from './prepare';
 
 const TABLE = 'appclaim_publisher_ownership';
+
 export type OwnershipRow = {
   key: string;
   intent: string;
@@ -26,11 +27,11 @@ export function ownershipIdentity(change: PreparedChange): {
     }),
   };
 }
-/** Local injectable SQL store. Never initializes schema or opens a DB itself. */
+/** CAS store in the supplied plugin database. Does not open a client itself. */
 export class SqlOwnershipStore {
   constructor(private readonly db: Knex) {}
 
-  /** ONLY new temporary SQLite fixtures call this; production has no migration. */
+  /** ONLY new temporary legacy fixtures call this; native wiring uses migrations. */
   static async createLocalSchema(db: Knex): Promise<void> {
     await db.schema.createTable(TABLE, table => {
       table.text('key').primary();
@@ -108,4 +109,50 @@ export class SqlOwnershipStore {
       throw new Error('AppClaim publisher ownership CAS denied');
     return { ...row, state, receipt };
   }
+}
+
+// Embedded migration source is included in the backend bundle. Separate migration
+// ledger in the existing scaffolder plugin DB; never rolls back or deletes rows.
+export async function initializeOwnershipStore(
+  db: Knex,
+): Promise<SqlOwnershipStore> {
+  await db.migrate.latest({
+    tableName: 'appclaim_publisher_migrations',
+    migrationSource: {
+      async getMigrations() {
+        return ['001_ownership'];
+      },
+      getMigrationName(name: string) {
+        return name;
+      },
+      async getMigration() {
+        return {
+          async up(connection: Knex) {
+            await connection.schema.createTable(TABLE, table => {
+              table.text('key').primary();
+              table.text('intent').notNullable();
+              table.text('owner').notNullable();
+              table.integer('generation').notNullable();
+              table.text('state').notNullable();
+              table.text('receipt').nullable();
+            });
+          },
+          async down() {
+            throw new Error('AppClaim publisher rollback is not automatic');
+          },
+        };
+      },
+    },
+  });
+  const columns = await db(TABLE).columnInfo();
+  if (
+    ['key', 'intent', 'owner', 'generation', 'state', 'receipt'].some(
+      name => !Object.hasOwn(columns, name),
+    )
+  )
+    throw new Error('AppClaim publisher schema unavailable');
+  await db(TABLE)
+    .select('key', 'intent', 'owner', 'generation', 'state', 'receipt')
+    .limit(0);
+  return new SqlOwnershipStore(db);
 }

@@ -1,6 +1,7 @@
 import {
   coreServices,
   createBackendModule,
+  createExtensionPoint,
   type AuthService,
 } from '@backstage/backend-plugin-api';
 import type { Config } from '@backstage/config';
@@ -14,9 +15,14 @@ import { journeyRouter } from './journey';
 import { prepareClaim, normalizeClaim, type PreparedChange } from './prepare';
 import { previewDigest } from './consistency';
 import { checkCollisions, type CollisionReader } from './conflicts';
-import { SqlOwnershipStore, ownershipIdentity } from './ownership';
+import {
+  SqlOwnershipStore,
+  ownershipIdentity,
+  initializeOwnershipStore,
+} from './ownership';
 import {
   PHASES,
+  createGiteaBranchTransport,
   completedReceipts,
   validateReceipt,
   validateVerification,
@@ -232,10 +238,30 @@ export function registerPublisherActions(
     }),
   );
 }
+// Trusted backend-only capability. Installing a provider does not confer any
+// visibility/currentness/exclusion proof: the unchanged checker validates it.
+export const publisherCollisionReaderExtensionPoint = createExtensionPoint<{
+  setReader(reader: CollisionReader): void;
+}>({ id: 'appclaim.publisher.collisions' });
+
 export const appclaimPublisherModule = createBackendModule({
   pluginId: 'scaffolder',
   moduleId: 'appclaim-publisher',
-  register({ registerInit }) {
+  register({ registerInit, registerExtensionPoint }) {
+    let reader: CollisionReader | undefined;
+    registerExtensionPoint(publisherCollisionReaderExtensionPoint, {
+      setReader(value) {
+        if (reader)
+          throw new Error('AppClaim publisher requires at most one reader');
+        if (
+          !value ||
+          typeof value.current !== 'function' ||
+          typeof value.page !== 'function'
+        )
+          throw new Error('AppClaim publisher reader unavailable');
+        reader = value;
+      },
+    });
     registerInit({
       deps: {
         scaffolder: scaffolderActionsExtensionPoint,
@@ -243,9 +269,55 @@ export const appclaimPublisherModule = createBackendModule({
         auth: coreServices.auth,
         httpRouter: coreServices.httpRouter,
         httpAuth: coreServices.httpAuth,
+        database: coreServices.database,
+        logger: coreServices.logger,
       },
-      async init({ scaffolder, config, auth, httpRouter, httpAuth }) {
-        registerPublisherActions(scaffolder, config, auth);
+      async init({
+        scaffolder,
+        config,
+        auth,
+        httpRouter,
+        httpAuth,
+        database,
+        logger,
+      }) {
+        let store: SqlOwnershipStore | undefined;
+        let writer: PublisherWriter | undefined;
+        if (
+          config.getOptionalBoolean('appclaimPublisher.enabled') === true &&
+          reader
+        ) {
+          try {
+            const matches = (
+              config.getOptionalConfigArray('integrations.gitea') ?? []
+            ).filter(
+              entry => entry.getOptionalString('host') === 'digiorg.local',
+            );
+            if (
+              matches.length !== 1 ||
+              matches[0].getOptionalString('baseUrl') !==
+                'https://digiorg.local/gitea' ||
+              database.migrations?.skip
+            )
+              throw new Error();
+            const token = matches[0].getOptionalString('token');
+            if (!token?.trim() || /[\r\n]/.test(token)) throw new Error();
+            store = await initializeOwnershipStore(await database.getClient());
+            writer = createGiteaBranchTransport(token);
+          } catch {
+            // No target operation occurred. Do not break legacy scaffolder or
+            // disclose DB/credential/config values through the error or logs.
+            logger.warn('AppClaim publisher release dependencies unavailable');
+          }
+        }
+        registerPublisherActions(
+          scaffolder,
+          config,
+          auth,
+          writer,
+          reader,
+          store ? () => store! : undefined,
+        );
         httpRouter.use(journeyRouter(config, auth, httpAuth));
       },
     });

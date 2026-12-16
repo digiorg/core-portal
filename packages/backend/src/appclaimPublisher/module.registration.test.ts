@@ -15,12 +15,19 @@ describe('actual publisher backend feature registration', () => {
       expect(Object.keys(registration.init.deps).sort()).toEqual([
         'auth',
         'config',
+        'database',
         'httpAuth',
         'httpRouter',
+        'logger',
         'scaffolder',
       ]);
       const actions: any[] = [];
+      const getClient = jest.fn(() => {
+        throw new Error('must not open DB');
+      });
       await registration.init.func({
+        database: { getClient },
+        logger: { warn: jest.fn() },
         config: new ConfigReader(
           enabled === undefined ? {} : { appclaimPublisher: { enabled } },
         ),
@@ -29,6 +36,7 @@ describe('actual publisher backend feature registration', () => {
         httpRouter: { use: jest.fn() },
         scaffolder: { addActions: (...a: any[]) => actions.push(...a) },
       });
+      expect(getClient).not.toHaveBeenCalled();
       expect(actions.map(a => a.id)).toEqual(
         enabled ? ['appclaim:publish'] : [],
       );

@@ -2,7 +2,13 @@
 // execute() asserts the real transport count, task outcome and log redaction.
 import { ConfigReader } from '@backstage/config';
 import { DefaultHttpAuthService } from '@backstage/backend-defaults/httpAuth';
-import { registerPublisherActions, appclaimPublisherModule } from './module';
+import {
+  registerPublisherActions,
+  appclaimPublisherModule,
+  publisherCollisionReaderExtensionPoint,
+} from './module';
+import { scaffolderActionsExtensionPoint } from '@backstage/plugin-scaffolder-node';
+import { giteaFixture, fixtureChange } from './fixtures/gitea.fixture';
 import { createBackend } from '@backstage/backend-defaults';
 import { rootHttpRouterServiceFactory } from '@backstage/backend-defaults/rootHttpRouter';
 import {
@@ -624,7 +630,15 @@ describe('registered server owned publisher S0', () => {
     expect(JSON.stringify(events)).not.toContain(token);
     return error;
   }
-  async function startJourneyBackend(overrides: Record<string, unknown> = {}) {
+  async function startJourneyBackend(
+    overrides: Record<string, unknown> = {},
+    native?: {
+      capture(actions: any[]): void;
+      missingReader?: boolean;
+      missingCredential?: boolean;
+      schemaFailure?: boolean;
+    },
+  ) {
     // Real registered plugin/module, default HttpAuth + credentials barrier.
     // Only signing authority, loopback Catalog and queue are isolated fixtures.
     const backend = createBackend();
@@ -649,6 +663,21 @@ describe('registered server owned publisher S0', () => {
               ...overrides,
             },
             scaffolder: { workingDirectory: dir, concurrentTasksLimit: 0 },
+            ...(native
+              ? {
+                  integrations: {
+                    gitea: [
+                      {
+                        host: 'digiorg.local',
+                        baseUrl: 'https://digiorg.local/gitea',
+                        token: native.missingCredential
+                          ? ''
+                          : 'fixture-native-token',
+                      },
+                    ],
+                  },
+                }
+              : {}),
           }),
       }),
     );
@@ -696,6 +725,52 @@ describe('registered server owned publisher S0', () => {
         },
       }),
     );
+    if (native) {
+      backend.add(
+        createServiceFactory({
+          service: coreServices.database,
+          deps: {},
+          factory: async () => ({
+            getClient: async () => {
+              if (native.schemaFailure)
+                throw new Error('test schema unavailable');
+              return db;
+            },
+          }),
+        }),
+      );
+      backend.add(
+        createBackendModule({
+          pluginId: 'scaffolder',
+          moduleId: 's6-test-capability',
+          register(env) {
+            env.registerInit({
+              deps: {
+                capability: publisherCollisionReaderExtensionPoint,
+                actions: scaffolderActionsExtensionPoint,
+              },
+              async init({ capability, actions }) {
+                // Explicit trusted component fixture, never a shipping inventory.
+                if (!native.missingReader)
+                  capability.setReader({
+                    current: (binding, scopes) =>
+                      evidenceFixture(evidence(binding, scopes)),
+                    async page(query) {
+                      inventoryReads.push(query);
+                      return pageFixture(query);
+                    },
+                  });
+                const add = actions.addActions.bind(actions);
+                actions.addActions = (...values) => {
+                  native.capture(values);
+                  add(...values);
+                };
+              },
+            });
+          },
+        }),
+      );
+    }
     backend.add(require('@backstage/plugin-scaffolder-backend').default);
     backend.add(appclaimPublisherModule);
     await backend.start();
@@ -704,6 +779,146 @@ describe('registered server owned publisher S0', () => {
       registeredBase: `http://127.0.0.1:${registeredServer.port()}/api/scaffolder`,
     };
   }
+  it.each([
+    'valid',
+    'missing-reader',
+    'missing-credential',
+    'schema-failure',
+    'incomplete-evidence',
+  ])(
+    'S6 native registered template/SQL task uses release adapters fail-closed: %s',
+    async mode => {
+      const target = fixtureChange();
+      target.target.branch = 'appclaim/create/fixture-app';
+      target.target.path =
+        'claims/digiorg-core-dev/app-claims/AppClaim/fixture-app.yaml';
+      const fixture = await giteaFixture(target);
+      const realFetch = global.fetch;
+      const intercept = jest
+        .spyOn(global, 'fetch')
+        .mockImplementation((input, init) =>
+          String(input).startsWith('https://digiorg.local/gitea/')
+            ? fixture.transport(input, init)
+            : realFetch(input, init),
+        );
+      const actions: any[] = [];
+      const { backend, registeredBase } = await startJourneyBackend(
+        {},
+        {
+          capture: values => actions.push(...values),
+          missingReader: mode === 'missing-reader',
+          missingCredential: mode === 'missing-credential',
+          schemaFailure: mode === 'schema-failure',
+        },
+      );
+      const previous = template;
+      let task: any;
+      try {
+        const request = structuredClone(previous.spec.steps[0].input);
+        const previewResponse = await fetch(
+          `${registeredBase}/appclaim-journey/preview`,
+          {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${token}`,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ request }),
+          },
+        );
+        expect(previewResponse.status).toBe(200);
+        const preview: any = await previewResponse.json();
+        template = structuredClone(journeyTemplate);
+        const response = await fetch(`${registeredBase}/v2/tasks`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            templateRef: 'template:default/appclaim-journey',
+            values: {
+              ...request,
+              expectedPreviewDigest: preview.expectedPreviewDigest,
+            },
+            secrets: { publisherIdentityToken: token },
+          }),
+        });
+        expect(response.status).toBe(201);
+        const { id }: any = await response.json();
+        const actionRegistry = new DefaultTemplateActionRegistry(
+          {
+            async list() {
+              return { actions: [] };
+            },
+          },
+          quiet,
+        );
+        expect(actions.filter(a => a.id === 'appclaim:publish')).toHaveLength(
+          1,
+        );
+        actions.forEach(a => actionRegistry.register(a));
+        const nativeRunner = new NunjucksWorkflowRunner({
+          logger: quiet,
+          workingDirectory: dir,
+          config,
+          integrations: { byUrl() {} },
+          actionRegistry,
+        });
+        task = await broker.claim();
+        expect(task.taskId).toBe(id);
+        if (mode === 'incomplete-evidence')
+          evidenceFixture = value => ({ ...value, visibility: [] });
+        if (mode === 'valid') {
+          const result = await nativeRunner.execute(task);
+          await task.complete('completed');
+          task = undefined;
+          assert.equal(result.output.publisher.phase, 'pr-created');
+          assert.equal(
+            result.output.publisher.pullRequestUrl,
+            'https://digiorg.local/gitea/DigiOrg/app-config/pulls/42',
+          );
+          assert.equal(parse(fixture.state.bytes).spec.appName, 'fixture-app');
+          const row = await db('appclaim_publisher_ownership')
+            .where({ key: target.target.path })
+            .first();
+          assert.equal(row.state, 'completed');
+          assert.equal(JSON.parse(row.receipt).length, 3);
+          assert.deepEqual(
+            fixture.calls.filter(c => c.method === 'POST').map(c => c.path),
+            [
+              '/gitea/api/v1/repos/DigiOrg/app-config/branches',
+              `/gitea/api/v1/repos/DigiOrg/app-config/contents/${target.target.path}`,
+              '/gitea/api/v1/repos/DigiOrg/app-config/pulls',
+            ],
+          );
+          assert.ok(inventoryReads.length > 0);
+        } else {
+          await assert.rejects(nativeRunner.execute(task));
+          await task.complete('failed');
+          task = undefined;
+          assert.deepEqual(
+            fixture.calls.filter(c => c.method === 'POST'),
+            [],
+          );
+          if (mode !== 'incomplete-evidence')
+            assert.deepEqual(fixture.calls, []);
+        }
+        expect(
+          JSON.stringify(await db('task_events').where({ task_id: id })),
+        ).not.toContain('fixture-native-token');
+        expect(
+          JSON.stringify(await db('task_events').where({ task_id: id })),
+        ).not.toContain(token);
+      } finally {
+        if (task) await task.complete('failed');
+        template = previous;
+        intercept.mockRestore();
+        await backend.stop();
+        await fixture.close();
+      }
+    },
+  );
   it('journey options returns the current mapped groups for a valid full proof', async () => {
     const initiator = await auth.authenticate(token, {
       allowLimitedAccess: false,
