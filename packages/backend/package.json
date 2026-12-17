@@ -32,6 +32,7 @@
     "@backstage/plugin-catalog-backend-module-github": "^0.13.0",
     "@backstage/plugin-catalog-backend-module-logs": "^0.1.20",
     "@backstage/plugin-catalog-backend-module-scaffolder-entity-model": "^0.2.18",
+    "@backstage/plugin-catalog-node": "2.1.0",
     "@backstage/plugin-kubernetes-backend": "^0.21.2",
     "@backstage/plugin-notifications-backend": "^0.6.3",
     "@backstage/plugin-permission-backend": "^0.7.10",
@@ -52,18 +53,23 @@
     "@backstage/plugin-techdocs-backend": "^2.1.6",
     "@terasky/backstage-plugin-kubernetes-ingestor": "patch:@terasky/backstage-plugin-kubernetes-ingestor@npm%3A3.15.0#~/.yarn/patches/@terasky-backstage-plugin-kubernetes-ingestor-npm-3.15.0-f1d878075e.patch",
     "@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils": "patch:@terasky/backstage-plugin-scaffolder-backend-module-terasky-utils@npm%3A2.7.0#~/.yarn/patches/@terasky-backstage-plugin-scaffolder-backend-module-terasky-utils-npm-2.7.0-f52fdfb16d.patch",
+    "ajv": "8.18.0",
     "app": "link:../app",
     "better-sqlite3": "^12.0.0",
+    "express": "^4.22.1",
     "node-gyp": "^10.0.0",
-    "pg": "^8.11.3"
+    "pg": "^8.11.3",
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@backstage/cli": "^0.36.0",
+    "@backstage/plugin-events-node": "0.4.20",
     "@rjsf/utils": "5.24.13",
     "@rjsf/validator-ajv8": "5.24.13",
     "@types/react": "^18",
-    "react": "18.3.1",
-    "yaml": "^2.8.3"
+    "jose": "^5.0.0",
+    "knex": "^3.0.0",
+    "react": "18.3.1"
   },
   "files": [
     "dist"

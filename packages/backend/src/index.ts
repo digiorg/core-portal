@@ -24,6 +24,15 @@ import { giteaModule } from './gitea/module';
 
 backend.add(giteaModule);
 
+// Default-off proof boundary. No production writer is installed in S0.
+import { appclaimPublisherModule } from './appclaimPublisher/module';
+
+backend.add(appclaimPublisherModule);
+
+import { journeyTemplateModule } from './appclaimPublisher/templateModule';
+
+backend.add(journeyTemplateModule);
+
 // techdocs plugin
 backend.add(import('@backstage/plugin-techdocs-backend'));
 

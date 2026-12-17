@@ -1,0 +1,129 @@
+{
+  "type": "object",
+  "required": ["appName", "team", "size"],
+  "properties": {
+    "appName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+      "description": "RFC 1123 App-Name, max 32 characters"
+    },
+    "team": {
+      "type": "string",
+      "description": "Owner team name (e.g. platform-team)"
+    },
+    "size": {
+      "type": "string",
+      "enum": ["S", "M", "L"],
+      "description": "T-shirt size: S=Dev/Sandbox, M=Standard, L=Production"
+    },
+    "database": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "engine": {
+          "type": "string",
+          "enum": ["postgresql"],
+          "default": "postgresql"
+        }
+      }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "port"],
+        "anyOf": [
+          {
+            "required": ["build"],
+            "properties": {
+              "build": {
+                "required": ["enabled"],
+                "properties": { "enabled": { "enum": [true] } }
+              }
+            }
+          },
+          {
+            "required": ["image"],
+            "properties": {
+              "image": {
+                "minLength": 1,
+                "pattern": "^[^\\x09-\\x0D\\x20]+$"
+              }
+            }
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+            "maxLength": 63,
+            "description": "RFC 1123 DNS label (lowercase alphanumeric and '-', max 63 chars) -- used verbatim as a Kubernetes object name, CI job key, and Harbor image path segment."
+          },
+          "image": {
+            "type": "string",
+            "description": "Container image reference"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Container port"
+          },
+          "replicas": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "Override replica count (size preset applies if omitted)"
+          },
+          "build": {
+            "type": "object",
+            "description": "Issue #285: opt this service into the platform's Gitea Actions CI build/push pipeline (requires spec.gitea.enabled and spec.gitea.cicd). When enabled, CI builds an immutable commit-SHA-tagged image from this service's build context and pushes it to Harbor at <harborRegistry>/<appName>/<service name>:<commit sha>; the pipeline Composition then automatically promotes that exact commit's Harbor artifact digest into this service's Deployment (status.services[]) once confirmed -- this service's `image` field is never read once build.enabled is true, and no Deployment renders until the first digest resolves. Services that omit this (or set enabled: false) are assumed to reference an already-published, externally-built image (spec.services[].image is used verbatim) and are never included in the generated CI workflow.",
+            "properties": {
+              "enabled": { "type": "boolean", "default": false },
+              "context": {
+                "type": "string",
+                "default": ".",
+                "maxLength": 255,
+                "pattern": "^\\.$|^[A-Za-z0-9_][A-Za-z0-9_-]*(/[A-Za-z0-9_][A-Za-z0-9_-]*)*$",
+                "description": "Docker build context, relative to the Gitea source repository root (must contain a Dockerfile). Must be a relative path of safe segments only -- no leading '/', no '..', no whitespace or shell metacharacters -- since it is rendered into a generated CI workflow's shell command."
+              }
+            }
+          }
+        }
+      }
+    },
+    "gitea": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "visibility": {
+          "type": "string",
+          "enum": ["private", "public"],
+          "default": "private"
+        },
+        "cicd": {
+          "type": "boolean",
+          "default": true,
+          "description": "Create Gitea Actions pipeline"
+        }
+      }
+    },
+    "messaging": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "subjects": {
+          "type": "array",
+          "x-kubernetes-list-type": "set",
+          "items": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*(\\.>)?$",
+            "description": "NATS subject (e.g. my-app.events.>). Dot-separated tokens of letters/digits/'_'/'-'; the wildcard '>' may only appear as the final, whole token."
+          },
+          "description": "NATS subjects. Distinct entries are never rejected as duplicates merely because they'd collide after case/separator normalization -- see core-catalog's pipeline Composition for how Stream/Consumer identifiers stay collision-safe."
+        }
+      }
+    }
+  }
+}
