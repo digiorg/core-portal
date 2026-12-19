@@ -73,6 +73,7 @@
     ]
   },
   "files": [
-    "dist"
+    "dist",
+    "config.d.ts"
   ]
 }
